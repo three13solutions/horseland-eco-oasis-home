@@ -71,3 +71,42 @@ test('protected periods reject saves and numeric validation rejects negative pri
   await db.exec('savepoint protected');await assert.rejects(save([{...patch(protectedEntry),ep:3000}]),/Protected/);await db.exec('rollback to protected');
   const before=await grid();await assert.rejects(save([{...patch(before.entries[0]),child:-1}]),/non-negative/);
 });
+
+const festiveMigration = new URL('../supabase/migrations/20261202140857_523c1cdb-e691-4ec3-a64d-0ee3ebcdbd06.sql', import.meta.url);
+const deluxe = '2fd9b1b5-d067-49af-a47d-64a17ce524eb';
+const superior = '73dbc09f-64c2-4498-b58f-549151605ee4';
+async function convertFestiveFixture() {
+  await db.exec(`create or replace function get_pricing_preservation_policy(uuid,date) returns jsonb language sql as $$select null::jsonb$$;
+    create table meal_supplement_versions(id uuid default gen_random_uuid(),plan_code text,amount numeric,effective_from date,recorded_at timestamptz default now());
+    insert into meal_supplement_versions(plan_code,amount,effective_from) values('FB',1510,'2026-11-17');
+    insert into room_types(id,name,category_id) values('${deluxe}','Deluxe','${category}'),('${superior}','Superior','${category}');
+    insert into room_units values(gen_random_uuid(),'${deluxe}'),(gen_random_uuid(),'${superior}');
+    insert into rate_plan_anchors(id,name,room_type_id,amount,source_meal_plan_code,start_date,extra_adult_per_night,extra_child_per_night,is_active,verified_basis,modifier_policy)
+    values('ae5268df-5dad-4b17-8c6a-f9ef44e05a60','Deluxe FB','${deluxe}',6000,'FB','2026-10-25',1500,800,true,true,'accommodation_dynamic'),
+    ('db06431e-3a71-4d0a-87ca-05672fa16da8','Superior FB','${superior}',7000,'FB','2026-10-25',1500,800,true,true,'accommodation_dynamic');`);
+  await db.exec(readFileSync(festiveMigration,'utf8'));
+  return (await read("select room_rate_management_grid('2026-12-24','2027-01-01') value"))[0].value.entries.filter(e=>[deluxe,superior].includes(e.type_id));
+}
+test('Superior and Deluxe festive dates convert to two-person Room Only with meals separate',options,async()=>{
+  const entries=await convertFestiveFixture();
+  assert.equal(entries.length,18);
+  for (const entry of entries) {
+    assert.equal(entry.editable,true);
+    assert.equal(entry.ep,entry.type_id===deluxe?2980:3980);
+    assert.equal(entry.adult,1500);assert.equal(entry.child,800);
+  }
+  const originals=await read("select amount from rate_plan_anchors where name in ('Deluxe FB','Superior FB') order by amount");
+  assert.deepEqual(originals.map(r=>Number(r.amount)),[6000,7000]);
+  const converted=await read("select amount,modifier_policy from rate_plan_anchors where source_meal_plan_code='RO' and room_type_id=$1",[deluxe]);
+  assert.ok(converted.every(r=>Number(r.amount)+2*1510===6000 && r.modifier_policy==='accommodation_dynamic'));
+  const outside=(await read("select room_rate_management_grid('2027-01-02','2027-01-02') value"))[0].value.entries.find(e=>e.type_id===deluxe);
+  assert.equal(outside.ep,null);assert.equal(outside.editable,false);
+});
+test('festive Room Only bulk save reads back without changing the sibling type or original FB rate',options,async()=>{
+  const entries=await convertFestiveFixture();
+  await save(entries.filter(e=>e.type_id===deluxe).map(e=>({...patch(e),ep:5100})));
+  const next=(await read("select room_rate_management_grid('2026-12-24','2027-01-01') value"))[0].value.entries;
+  assert.ok(next.filter(e=>e.type_id===deluxe).every(e=>e.ep===5100));
+  assert.ok(next.filter(e=>e.type_id===superior).every(e=>e.ep===3980));
+  assert.equal(Number((await read("select amount from rate_plan_anchors where name='Deluxe FB'"))[0].amount),6000);
+});
