@@ -14,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { cn } from '@/lib/utils';
+import ProtectedPricingPeriods from './ProtectedPricingPeriods';
 import { ChevronLeft, ChevronRight, RefreshCw, Save, X, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -142,6 +143,7 @@ export default function RoomRateManagement({ embedded = false }: { embedded?: bo
   return <div className="space-y-5">
     {!embedded && <div className="flex flex-wrap items-start justify-between gap-3"><h1 className="font-heading text-3xl font-bold">Room Rate Management</h1><Button asChild variant="outline"><Link to="/admin/distribution/inventory">Room Inventory</Link></Button></div>}
     <Tabs value={tab} onValueChange={setTab} className="space-y-4"><TabsList><TabsTrigger value="weekly">Weekly Rate View</TabsTrigger><TabsTrigger value="bulk">Bulk Rate Update</TabsTrigger></TabsList>
+      <ProtectedPricingPeriods />
       {query.isError && <Alert variant="destructive"><AlertDescription>Rates could not be loaded. No prices have changed. <Button variant="link" onClick={() => query.refetch()}>Retry</Button></AlertDescription></Alert>}
 
       <TabsContent value="weekly" className="space-y-3">

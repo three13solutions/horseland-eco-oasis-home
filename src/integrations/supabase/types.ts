@@ -4580,6 +4580,10 @@ export type Database = {
         Returns: boolean
       }
       unit_has_direct_pricing: { Args: { p_unit: string }; Returns: boolean }
+      unlock_pricing_preservation_period: {
+        Args: { p_period_id: string }
+        Returns: undefined
+      }
       validate_guest_age_bands: { Args: { p_bands: Json }; Returns: boolean }
       validate_meal_age_pricing_rules: {
         Args: { p_rules: Json }
