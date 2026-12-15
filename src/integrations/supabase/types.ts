@@ -1554,6 +1554,22 @@ export type Database = {
         }
         Relationships: []
       }
+      guest_email_wake_tokens: {
+        Row: {
+          expires_at: string
+          token: string
+        }
+        ComputedFields: never
+        Insert: {
+          expires_at?: string
+          token?: string
+        }
+        Update: {
+          expires_at?: string
+          token?: string
+        }
+        Relationships: []
+      }
       guest_identity_documents: {
         Row: {
           created_at: string
@@ -4220,6 +4236,10 @@ export type Database = {
         }
         Returns: Json
       }
+      consume_guest_email_wake_token: {
+        Args: { p_token: string }
+        Returns: boolean
+      }
       delete_guest_policy: {
         Args: {
           p_band: Json
@@ -4557,6 +4577,10 @@ export type Database = {
       save_website_promotion: {
         Args: { p_active: boolean; p_code: string; p_expected_revision: number }
         Returns: Json
+      }
+      send_guest_email_wake: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
       }
       set_guest_age_pricing_active: {
         Args: { p_active: boolean }
