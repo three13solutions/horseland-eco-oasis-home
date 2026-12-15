@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.50.4'
+import { requireAdmin, adminDenied } from '../_shared/requireAdmin.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -31,6 +32,9 @@ serve(async (req) => {
   }
 
   try {
+    const adminCheck = await requireAdmin(req, { allowServiceRole: true });
+    if (!adminCheck.ok) return adminDenied(adminCheck, corsHeaders);
+
     const supabase = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
@@ -39,7 +43,14 @@ serve(async (req) => {
     const requestData: BookingValidationRequest = await req.json()
     const { roomTypeId, roomUnitId, checkIn, checkOut, guestsCount, bookingId } = requestData
 
-    console.log('Validating booking request:', requestData)
+    const isUuid = (v: unknown) => v == null || (typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v))
+    const isDay = (v: unknown) => !v || (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v))
+    if (!isUuid(roomTypeId) || !isUuid(roomUnitId) || !isUuid(bookingId) || !isDay(checkIn) || !isDay(checkOut)) {
+      return new Response(
+        JSON.stringify({ isValid: false, message: 'Invalid booking details', availableUnits: 0, suggestedWaitlist: false }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
 
     // Validate required fields
     if (!checkIn || !checkOut) {
@@ -89,7 +100,7 @@ serve(async (req) => {
       result = await validateGeneralAvailability(supabase, checkIn, checkOut, guestsCount, bookingId)
     }
 
-    console.log('Validation result:', result)
+    console.log('Validation result:', { isValid: result.isValid, availableUnits: result.availableUnits })
 
     return new Response(
       JSON.stringify(result),
@@ -155,7 +166,7 @@ async function validateSpecificRoomUnit(
   }
 
   if (conflictingBookings && conflictingBookings.length > 0) {
-    console.log('Found conflicting bookings:', conflictingBookings)
+    console.log('Found conflicting bookings:', conflictingBookings.length)
     
     return {
       isValid: false,

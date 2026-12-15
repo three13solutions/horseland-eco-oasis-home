@@ -13,12 +13,19 @@ serve(async (req) => {
   const apiKey = Deno.env.get('GOOGLE_MAIL_API_KEY');
   const anonKey = Deno.env.get('SUPABASE_ANON_KEY');
   if (!url || !serviceKey || !apiKey || !anonKey) return respond({ error: 'Email service is not configured' }, 503);
-  // Public scheduler credential only wakes delivery of database-owned events; no recipient/content input is accepted.
-  if (req.headers.get('apikey') !== anonKey) return respond({ error: 'Unauthorized' }, 401);
+  const db = createClient(url, serviceKey);
+  // Only trusted server calls (service credential) or the database scheduler's single-use wake token may trigger delivery;
+  // the public key alone is never enough. No recipient/content input is accepted.
+  const bearer = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '').trim();
+  if (bearer !== serviceKey) {
+    const wakeToken = req.headers.get('x-wake-token') ?? '';
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(wakeToken)) return respond({ error: 'Unauthorized' }, 401);
+    const { data: accepted, error: tokenError } = await db.rpc('consume_guest_email_wake_token', { p_token: wakeToken });
+    if (tokenError || accepted !== true) return respond({ error: 'Unauthorized' }, 401);
+  }
   try {
     const body = await req.json();
     if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length) return respond({ error: 'No request parameters are accepted' }, 400);
-    const db = createClient(url, serviceKey);
     const { error: reminderError } = await db.rpc('prepare_guest_email_reminders');
     if (reminderError) throw reminderError;
     const { data: events, error } = await db.rpc('claim_guest_email_events');

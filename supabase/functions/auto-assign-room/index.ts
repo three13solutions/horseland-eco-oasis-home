@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.50.4'
+import { requireAdmin, adminDenied } from '../_shared/requireAdmin.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -13,6 +14,9 @@ serve(async (req) => {
   }
 
   try {
+    const adminCheck = await requireAdmin(req);
+    if (!adminCheck.ok) return adminDenied(adminCheck, corsHeaders);
+
     const supabase = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
@@ -73,7 +77,7 @@ serve(async (req) => {
     }
 
     const validationResult = await validateResponse.json()
-    console.log('Validation result:', validationResult)
+    console.log('Validation result:', { isValid: validationResult.isValid, availableUnits: validationResult.availableUnits })
 
     if (!validationResult.isValid) {
       return new Response(
@@ -133,7 +137,7 @@ serve(async (req) => {
       )
     }
 
-    console.log('Successfully assigned room unit:', updateData)
+    console.log('Successfully assigned room unit:', selectedUnitId)
 
     return new Response(
       JSON.stringify({ 

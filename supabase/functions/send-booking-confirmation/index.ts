@@ -25,7 +25,7 @@ serve(async (req) => {
     if (typeof booking_id !== 'string' || !booking_id || booking_id.length > 128) return respond({ error: 'Booking ID required' }, 400);
     const { data: booking, error } = await db.from('bookings').select('id').eq(/^[0-9a-f-]{36}$/i.test(booking_id) ? 'id' : 'booking_id', booking_id).maybeSingle();
     if (error || !booking) return respond({ error: 'Booking not found' }, 404);
-    const result = await fetch(`${url}/functions/v1/guest-email-automation`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: anonKey }, body: '{}' });
+    const result = await fetch(`${url}/functions/v1/guest-email-automation`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: anonKey, Authorization: `Bearer ${serviceKey}` }, body: '{}' });
     if (!result.ok) return respond({ error: 'Email processing unavailable' }, 502);
     return respond({ success: true, queued: true });
   } catch { return respond({ error: 'Could not process confirmation' }, 500); }

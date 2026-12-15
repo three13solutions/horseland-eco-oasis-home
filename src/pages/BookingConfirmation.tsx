@@ -107,12 +107,14 @@ export default function BookingConfirmation() {
 
   const handleDownload = () => {
     // Create a printable version
+    // Guest-entered details are written into a new document, so escape every value.
+    const esc = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
     const printWindow = window.open("", "_blank");
     if (printWindow && booking) {
       printWindow.document.write(`
         <html>
           <head>
-            <title>Booking Confirmation - ${booking.booking_id}</title>
+            <title>Booking Confirmation - ${esc(booking.booking_id)}</title>
             <style>
               body { font-family: Arial, sans-serif; padding: 40px; }
               h1 { color: #2c3e50; }
@@ -128,25 +130,25 @@ export default function BookingConfirmation() {
           <body>
             <h1>Booking Confirmation</h1>
             <div class="section">
-              <p><span class="label">Booking ID:</span><span class="value">${booking.booking_id}</span></p>
-              <p><span class="label">Booking Date:</span><span class="value">${new Date(booking.created_at).toLocaleDateString()}</span></p>
-              <p><span class="label">Status:</span><span class="value">${booking.payment_status.toUpperCase()}</span></p>
+              <p><span class="label">Booking ID:</span><span class="value">${esc(booking.booking_id)}</span></p>
+              <p><span class="label">Booking Date:</span><span class="value">${esc(new Date(booking.created_at).toLocaleDateString())}</span></p>
+              <p><span class="label">Status:</span><span class="value">${esc(booking.payment_status.toUpperCase())}</span></p>
             </div>
             
             <h2>Guest Information</h2>
             <div class="section">
-              <p><span class="label">Name:</span><span class="value">${booking.guest_name}</span></p>
-              <p><span class="label">Email:</span><span class="value">${booking.guest_email}</span></p>
-              <p><span class="label">Phone:</span><span class="value">${booking.guest_phone}</span></p>
+              <p><span class="label">Name:</span><span class="value">${esc(booking.guest_name)}</span></p>
+              <p><span class="label">Email:</span><span class="value">${esc(booking.guest_email)}</span></p>
+              <p><span class="label">Phone:</span><span class="value">${esc(booking.guest_phone)}</span></p>
             </div>
             
             <h2>Stay Details</h2>
             <div class="section">
-              <p><span class="label">Room:</span><span class="value">${booking.room_type?.name || 'N/A'}</span></p>
-              <p><span class="label">Check-in:</span><span class="value">${parseBookingDay(booking.check_in)?.toLocaleDateString() ?? ''}</span></p>
-              <p><span class="label">Check-out:</span><span class="value">${parseBookingDay(booking.check_out)?.toLocaleDateString() ?? ''}</span></p>
-              <p><span class="label">Guests:</span><span class="value">${booking.guests_count}</span></p>
-              <p><span class="label">Nights:</span><span class="value">${countBookingNights(booking.check_in, booking.check_out)}</span></p>
+              <p><span class="label">Room:</span><span class="value">${esc(booking.room_type?.name || 'N/A')}</span></p>
+              <p><span class="label">Check-in:</span><span class="value">${esc(parseBookingDay(booking.check_in)?.toLocaleDateString() ?? '')}</span></p>
+              <p><span class="label">Check-out:</span><span class="value">${esc(parseBookingDay(booking.check_out)?.toLocaleDateString() ?? '')}</span></p>
+              <p><span class="label">Guests:</span><span class="value">${esc(booking.guests_count)}</span></p>
+              <p><span class="label">Nights:</span><span class="value">${esc(countBookingNights(booking.check_in, booking.check_out))}</span></p>
             </div>
             
             <h2>Payment Summary</h2>
@@ -157,24 +159,24 @@ export default function BookingConfirmation() {
               </tr>
               <tr>
                 <td>Room Cost</td>
-                <td>${formatCurrency(booking.room_cost || 0)}</td>
+                <td>${esc(formatCurrency(booking.room_cost || 0))}</td>
               </tr>
-              <tr><td>Meals</td><td>${formatCurrency(booking.meal_cost || 0)}</td></tr>
-              <tr><td>Policy adjustment</td><td>${formatCurrency(booking.rate_breakdown?.validated_quote?.variant?.policy_adjustment || 0)}</td></tr>
-              <tr><td>Extras</td><td>${formatCurrency(booking.rate_breakdown?.validated_quote?.addon_total || 0)}</td></tr>
+              <tr><td>Meals</td><td>${esc(formatCurrency(booking.meal_cost || 0))}</td></tr>
+              <tr><td>Policy adjustment</td><td>${esc(formatCurrency(booking.rate_breakdown?.validated_quote?.variant?.policy_adjustment || 0))}</td></tr>
+              <tr><td>Extras</td><td>${esc(formatCurrency(booking.rate_breakdown?.validated_quote?.addon_total || 0))}</td></tr>
               <tr>
-                <td>GST (${((booking.rate_breakdown?.validated_quote?.tax_rate ?? 0.18) * 100).toFixed(0)}%)</td>
-                <td>${formatCurrency((booking.rate_breakdown?.validated_quote?.tax_amount ?? ((booking.total_amount || 0) * 0.18 / 1.18)))}</td>
+                <td>GST (${esc(((booking.rate_breakdown?.validated_quote?.tax_rate ?? 0.18) * 100).toFixed(0))}%)</td>
+                <td>${esc(formatCurrency((booking.rate_breakdown?.validated_quote?.tax_amount ?? ((booking.total_amount || 0) * 0.18 / 1.18))))}</td>
               </tr>
               <tr class="total">
                 <td>Total Paid</td>
-                <td>${formatCurrency(booking.total_amount || 0)}</td>
+                <td>${esc(formatCurrency(booking.total_amount || 0))}</td>
               </tr>
             </table>
             
             <div class="section">
-              <p><span class="label">Payment Method:</span><span class="value">${booking.payment_method?.toUpperCase()}</span></p>
-              <p><span class="label">Payment ID:</span><span class="value">${booking.payment_id}</span></p>
+              <p><span class="label">Payment Method:</span><span class="value">${esc(booking.payment_method?.toUpperCase())}</span></p>
+              <p><span class="label">Payment ID:</span><span class="value">${esc(booking.payment_id)}</span></p>
             </div>
           </body>
         </html>

@@ -175,20 +175,12 @@ serve(async (req) => {
       )
     }
 
-    console.log('Checking admin profile for user:', user.id)
-    // Verify user is admin
-    const { data: profile } = await supabaseClient
-      .from('admin_profiles')
-      .select('role')
-      .eq('user_id', user.id)
-      .single()
-
-    console.log('Admin profile found:', !!profile)
-    if (!profile) {
-      console.log('User is not admin')
+    // Only admins and super admins (user_roles) may manage integrations; content editors may not.
+    const { data: isAdmin, error: roleError } = await userClient.rpc('is_admin_new')
+    if (roleError || isAdmin !== true) {
       return new Response(
-        JSON.stringify({ error: 'Unauthorized' }),
-        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        JSON.stringify({ error: 'Administrator access required' }),
+        { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )
     }
 

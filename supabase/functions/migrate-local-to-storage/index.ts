@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { requireAdmin, adminDenied } from '../_shared/requireAdmin.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -18,6 +19,9 @@ serve(async (req) => {
   }
 
   try {
+    const adminCheck = await requireAdmin(req);
+    if (!adminCheck.ok) return adminDenied(adminCheck, corsHeaders);
+
     const supabaseClient = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
@@ -62,20 +66,35 @@ serve(async (req) => {
     // Get the base URL from the request
     const { baseUrl } = await req.json().catch(() => ({ baseUrl: null }));
     
-    if (!baseUrl) {
-      throw new Error('baseUrl is required in request body');
+    // Only the hotel's own sites may be used as the download source.
+    const allowedOrigins = new Set([
+      'https://horselandhotel.com',
+      'https://www.horselandhotel.com',
+      'https://horseland.three13.solutions',
+      'https://horseland-hotel.lovable.app',
+    ]);
+    let sourceOrigin = '';
+    try { sourceOrigin = new URL(String(baseUrl ?? '')).origin; } catch { /* rejected below */ }
+    if (!allowedOrigins.has(sourceOrigin)) {
+      return new Response(
+        JSON.stringify({ error: 'baseUrl must be one of the hotel website addresses' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
     }
 
     for (const media of localMedia) {
       try {
         const localPath = media.image_url;
         const fileName = localPath.split('/').pop();
-        const fullUrl = `${baseUrl}${localPath}`;
+        if (typeof localPath !== 'string' || !/^\/lovable-uploads\/[A-Za-z0-9._-]+$/.test(localPath)) {
+          throw new Error('Unexpected local file path');
+        }
+        const fullUrl = `${sourceOrigin}${localPath}`;
         
         console.log(`Migrating: ${fileName} from ${fullUrl}`);
 
         // Download the file from the local path
-        const response = await fetch(fullUrl);
+        const response = await fetch(fullUrl, { redirect: 'error' });
         if (!response.ok) {
           throw new Error(`Failed to download: ${response.statusText}`);
         }

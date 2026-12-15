@@ -1,0 +1,1 @@
+REVOKE ALL ON public.guest_email_wake_tokens FROM PUBLIC, anon, authenticated;
